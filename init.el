@@ -1,41 +1,29 @@
-(setq inhibit-startup-message t)
+;;; init.el --- Vanilla-first Emacs config -*- lexical-binding: t; -*-
 
-(scroll-bar-mode -1)
-(tool-bar-mode -1)
-(tooltip-mode -1)
-(set-fringe-mode 10)
-(menu-bar-mode -1)
+;;; Startup
 
-;; Mac OS specific settings
-(setq mac-right-option-modifier nil)
-(setenv "PATH" (concat (getenv "PATH") ":/opt/local/bin/"))
+(setq inhibit-startup-message t
+      make-backup-files nil
+      auto-save-default nil
+      ring-bell-function 'ignore
+      use-dialog-box nil)
 
-;; Line number
-(column-number-mode)
-(global-display-line-numbers-mode t)
-(dolist (mode '(org-mode-hook
-                term-mode-hook
-                treemacs-mode-hook
-                neotree-mode-hook
-                shell-mode-hook
-                eshell-mode-hook))
-  (add-hook mode (lambda () (display-line-numbers-mode 0))))
+(setq-default truncate-lines t
+              tab-width 4
+              indent-tabs-mode nil)
 
-;; Disable backup
-(setq make-backup-files nil)
+;; Keep Customize writes out of this file.
+(setq custom-file (expand-file-name "custom.el" user-emacs-directory))
+(when (file-exists-p custom-file)
+  (load custom-file))
 
-;; Font
-(set-face-attribute 'default nil :font "Mononoki Nerd Font" :height 142)
-(set-fontset-font t 'japanese-jisx0208 (font-spec :family "Noto Sans CJK JP"))
+;;; Packages
 
-;; Make ESC quit prompts
-(global-set-key (kbd "<escape>") 'keyboard-escape-quit)
-
-;; Initialize package sources
 (require 'package)
-(setq package-archives '(("melpa" . "https://melpa.org/packages/")
-                         ("org" . "https://orgmode.org/elpa/")
-                         ("elpa" . "https://elpa.gnu.org/packages/")))
+(setq package-archives
+      '(("melpa" . "https://melpa.org/packages/")
+        ("gnu" . "https://elpa.gnu.org/packages/")))
+
 (package-initialize)
 (unless package-archive-contents
   (package-refresh-contents))
@@ -46,277 +34,349 @@
 (require 'use-package)
 (setq use-package-always-ensure t)
 
-;; Themes and UI
+;;; Platform
+
+(when (eq system-type 'darwin)
+  (setq mac-right-option-modifier nil)
+  (setenv "PATH" (concat (getenv "PATH") ":/opt/local/bin/")))
+
+;;; UI
+
+(scroll-bar-mode -1)
+(tool-bar-mode -1)
+(tooltip-mode -1)
+(menu-bar-mode -1)
+(set-fringe-mode 10)
+
+(column-number-mode)
+(setq-default display-line-numbers-type 'relative)
+(global-display-line-numbers-mode 1)
+(dolist (hook '(org-mode-hook
+                term-mode-hook
+                shell-mode-hook
+                eshell-mode-hook))
+  (add-hook hook (lambda () (display-line-numbers-mode 0))))
+
+(when (member "Mononoki Nerd Font" (font-family-list))
+  (set-face-attribute 'default nil :font "Mononoki Nerd Font" :height 142))
+(when (member "Noto Sans CJK JP" (font-family-list))
+  (set-fontset-font t 'japanese-jisx0208 (font-spec :family "Noto Sans CJK JP")))
+
+(global-set-key (kbd "<escape>") #'keyboard-escape-quit)
+
 (use-package doom-themes
   :config
   (setq doom-themes-enable-bold t
         doom-themes-enable-italic t)
   (load-theme 'doom-one t))
 
-(use-package all-the-icons)
 (use-package doom-modeline
-  :init (doom-modeline-mode 1)
-  :custom ((doom-modeline-height 15)))
-
-;; Keymaps
-(use-package general
+  :init
+  (doom-modeline-mode 1)
   :config
-  (general-evil-setup t))
+  (setq doom-modeline-height 15))
 
-(nvmap :prefix "SPC"
-       "SPC"   '(counsel-M-x :which-key "M-x")
-       "h r r" '((lambda () (interactive) (load-file "~/.emacs.d/init.el")) :which-key "Reload emacs config")
-       "b b"   '(ibuffer :which-key "Ibuffer")
-       "b s"   '(counsel-switch-buffer :which-key "switch buffer list")
-       "b k"   '(kill-buffer :which-key "kill buffer list")
-       "b c"   '(hydra-buffer-cycle/body :which-key "cycle through buffer")
-       "."     '(counsel-find-file :which-key "Find file")
-       "d d"   '(dired :which-key "Open dired")
-       "d j"   '(dired-jump :which-key "Dired jump to current")
-       "d n f" '(dired-create-empty-file :which-key "Dired create new file")
-       "v s"   '(evil-window-vsplit :which-key "Open vertical split")
-       "h s"   '(evil-window-split :which-key "Open horizontal split")
-       "w w"   '(evil-window-next :which-key "Move to the next window")
-       "h w t" (lambda ()
-                 (interactive)
-                 (split-window-below)
-                 (other-window 1)
-                 (vterm))
-       "v w t" (lambda ()
-                 (interactive)
-                 (split-window-right)
-                 (other-window 1)
-                 (vterm))
-       "w t"   '(vterm :which-key "Open vterm in current window")
-       "t s"   '(hydra-text-scale/body :which-key "Hydra for text scaling")
-       "o a"   '(org-agenda :which-key "Org agenda")
-       "a l"   '(org-agenda-list :which-key "Org agenda list")
-       "t l"   '(org-tags-view :which-key "Org tasks")
-       "a s"   '(org-schedule :which-key "Schedule tasks")
-       "l p"   '(org-latex-preview :which-key "show latex in line")
-       "i t"   '(org-toggle-inline-images :which-key "toggle in line image")
-       "s c"   '(flyspell-mode :which-key "toggle spell check")
-       "n f"   '(org-roam-node-find :which-key "search org in org-roam")
-       "n i"   '(org-roam-node-insert :which-key "add link to org roam-file")
-       "g s"    '(magit-status :which-key "Magit status")
-       "g c"    '(magit-commit :which-key "Git commit")
-       "g P"    '(magit-push-current-to-pushremote :which-key "Git push")
-       "g p"    '(magit-pull-from-upstream :which-key "Git pull"))
+(use-package nerd-icons)
 
-
-;; Ivy and Counsel
-(use-package ivy
-  :diminish
-  :bind (("C-s" . swiper)
-         :map ivy-minibuffer-map
-         ("TAB" . ivy-alt-done)	
-         ("C-l" . ivy-alt-done)
-         ("C-j" . ivy-next-line)
-         ("C-k" . ivy-previous-line))
-  :init (ivy-mode 1))
-
-(use-package ivy-rich
-  :init (ivy-rich-mode 1))
-
-(use-package counsel
-  :bind (("M-x" . counsel-M-x)
-         ("C-x b" . counsel-ibuffer)
-         ("C-x C-f" . counsel-find-file)))
-
-;; Which-key
-(use-package which-key
-  :init (which-key-mode)
-  :diminish which-key-mode
+(use-package dashboard
+  :after nerd-icons
+  :init
+  (setq dashboard-banner-logo-title "Emacs Is More Than A Text Editor!"
+        dashboard-startup-banner 'logo
+        dashboard-center-content t
+        dashboard-icon-type 'nerd-icons
+        dashboard-set-heading-icons t
+        dashboard-set-file-icons t
+        dashboard-display-icons-p t
+        dashboard-items '((recents . 10)
+                          (agenda . 5)
+                          (bookmarks . 3)
+                          (projects . 3)))
   :config
-  (setq which-key-idle-delay 0.3))
+  (dashboard-setup-startup-hook)
+  (setq initial-buffer-choice (lambda () (get-buffer-create "*dashboard*"))))
 
-;; Rainbow Delimiters
-(use-package rainbow-delimiters
-  :hook (prog-mode . rainbow-delimiters-mode))
+;;; Vim Editing
 
-;; Evil
 (use-package evil
   :init
   (setq evil-want-integration t
         evil-want-keybinding nil
         evil-vsplit-window-right t
-        evil-split-window-below t)
-  (evil-mode)
+        evil-split-window-below t
+        evil-respect-visual-line-mode t
+        evil-undo-system 'undo-redo)
   :config
-  (add-hook 'org-mode-hook
-            (lambda ()
-              (define-key evil-normal-state-local-map (kbd "TAB") 'org-cycle))))
+  (evil-mode 1)
+  (define-key evil-normal-state-map (kbd "<remap> <evil-next-line>") #'evil-next-visual-line)
+  (define-key evil-normal-state-map (kbd "<remap> <evil-previous-line>") #'evil-previous-visual-line)
+  (define-key evil-motion-state-map (kbd "<remap> <evil-next-line>") #'evil-next-visual-line)
+  (define-key evil-motion-state-map (kbd "<remap> <evil-previous-line>") #'evil-previous-visual-line)
+  (setq-default evil-cross-lines t))
 
 (use-package evil-collection
   :after evil
   :config
-  (setq evil-collection-mode-list '(dashboard dired ibuffer))
+  (setq evil-collection-mode-list '(dashboard dired ibuffer org org-agenda help info xref compile grep))
   (evil-collection-init))
 
-(define-key evil-normal-state-map (kbd "<remap> <evil-next-line>") 'evil-next-visual-line)
-(define-key evil-normal-state-map (kbd "<remap> <evil-previous-line>") 'evil-previous-visual-line)
-(define-key evil-motion-state-map (kbd "<remap> <evil-next-line>") 'evil-next-visual-line)
-(define-key evil-motion-state-map (kbd "<remap> <evil-previous-line>") 'evil-previous-visual-line)
-(setq-default evil-cross-lines t)
+;;; Built-In Completion And Navigation
 
-;; Hydra
-(use-package hydra)
+(fido-vertical-mode 1)
+(recentf-mode 1)
+(savehist-mode 1)
+(save-place-mode 1)
+(winner-mode 1)
 
-(defhydra hydra-text-scale (:timeout 4)
-  "scale text"
-  ("j" text-scale-increase "in")
-  ("k" text-scale-decrease "out")
-  ("f" nil "finished" :exit t))
+(setq completion-styles '(basic partial-completion flex)
+      completions-detailed t
+      read-file-name-completion-ignore-case t
+      read-buffer-completion-ignore-case t)
 
-(defhydra hydra-buffer-cycle (:timeout 4)
-  "cycle buffer"
-  ("j" switch-to-next-buffer)
-  ("k" switch-to-prev-buffer)
-  ("f" nil "finished" :exit t))
+(use-package which-key
+  :config
+  (which-key-mode 1)
+  (setq which-key-idle-delay 0.3))
 
-;; Projectile (still useful for note-taking projects)
-(use-package projectile
-  :diminish projectile-mode
-  :config (projectile-mode)
-  :custom ((projectile-completion-system 'ivy))
-  :bind-keymap ("C-c p" . projectile-command-map)
-  :init
-  (when (file-directory-p "~/Prj")
-    (setq projectile-project-search-path '("~/Prj")))
-  (setq projectile-switch-project-action #'projectile-dired))
+;;; Leader Keys
 
-(use-package counsel-projectile
-  :config (counsel-projectile-mode))
 
-;; Org-mode setup
-(defun efs/org-font-setup ()
-  (font-lock-add-keywords 'org-mode
-                          '(("^ *\\([-]\\) "
-                             (0 (prog1 () (compose-region (match-beginning 1) (match-end 1) "•")))))))
-(efs/org-font-setup)
+(defvar garo/leader-map (make-sparse-keymap))
+(define-key evil-normal-state-map (kbd "SPC") garo/leader-map)
+(define-key evil-visual-state-map (kbd "SPC") garo/leader-map)
 
-(defun efs/org-mode-setup()
+(defun garo/reload-config ()
+  (interactive)
+  (load-file user-init-file))
+
+(defun garo/open-shell-split-below ()
+  (interactive)
+  (split-window-below)
+  (other-window 1)
+  (shell))
+
+(defun garo/open-shell-split-right ()
+  (interactive)
+  (split-window-right)
+  (other-window 1)
+  (shell))
+
+(defun garo/text-scale-increase ()
+  (interactive)
+  (text-scale-increase 1))
+
+(defun garo/text-scale-decrease ()
+  (interactive)
+  (text-scale-decrease 1))
+
+(defun garo/buffer-next ()
+  (interactive)
+  (switch-to-next-buffer))
+
+(defun garo/buffer-previous ()
+  (interactive)
+  (switch-to-prev-buffer))
+
+(defun garo/rgrep-current-directory (regexp)
+  (interactive "sSearch regex: ")
+  (rgrep regexp "*" default-directory))
+
+(define-key garo/leader-map (kbd "SPC") #'execute-extended-command)
+(define-key garo/leader-map (kbd ".") #'find-file)
+(define-key garo/leader-map (kbd "k") #'eldoc-doc-buffer)
+(define-key garo/leader-map (kbd "h r") #'garo/reload-config)
+
+(define-key garo/leader-map (kbd "f g") #'garo/rgrep-current-directory)
+
+(define-key garo/leader-map (kbd "g d") #'xref-find-definitions)
+(define-key garo/leader-map (kbd "g i") #'eglot-find-implementation)
+
+(define-key garo/leader-map (kbd "b b") #'ibuffer)
+(define-key garo/leader-map (kbd "b s") #'switch-to-buffer)
+(define-key garo/leader-map (kbd "b k") #'kill-current-buffer)
+(define-key garo/leader-map (kbd "b j") #'garo/buffer-next)
+(define-key garo/leader-map (kbd "b p") #'garo/buffer-previous)
+
+(define-key garo/leader-map (kbd "d d") #'dired)
+(define-key garo/leader-map (kbd "d j") #'dired-jump)
+
+(with-eval-after-load 'dired
+  (evil-define-key 'normal dired-mode-map
+    "a" #'wdired-change-to-wdired-mode
+    "i" #'wdired-change-to-wdired-mode))
+
+(with-eval-after-load 'wdired
+  (evil-define-key 'normal wdired-mode-map
+    "ZZ" #'wdired-finish-edit
+    "ZQ" #'wdired-abort-changes))
+
+(defun garo/evil-write-or-wdired-finish (orig-fn &rest args)
+  (if (bound-and-true-p wdired-mode)
+      (wdired-finish-edit)
+    (apply orig-fn args)))
+
+(with-eval-after-load 'evil
+  (advice-add 'evil-write :around #'garo/evil-write-or-wdired-finish))
+
+(use-package nerd-icons-dired
+  :hook (dired-mode . nerd-icons-dired-mode))
+
+(use-package nerd-icons-ibuffer
+  :hook (ibuffer-mode . nerd-icons-ibuffer-mode))
+
+(define-key garo/leader-map (kbd "w v") #'evil-window-vsplit)
+(define-key garo/leader-map (kbd "w s") #'evil-window-split)
+(define-key garo/leader-map (kbd "w w") #'evil-window-next)
+(define-key garo/leader-map (kbd "w h") #'evil-window-left)
+(define-key garo/leader-map (kbd "w j") #'evil-window-down)
+(define-key garo/leader-map (kbd "w k") #'evil-window-up)
+(define-key garo/leader-map (kbd "w l") #'evil-window-right)
+
+(define-key garo/leader-map (kbd "t t") #'shell)
+(define-key garo/leader-map (kbd "t h") #'garo/open-shell-split-below)
+(define-key garo/leader-map (kbd "t v") #'garo/open-shell-split-right)
+(define-key garo/leader-map (kbd "t +") #'garo/text-scale-increase)
+(define-key garo/leader-map (kbd "t -") #'garo/text-scale-decrease)
+(define-key garo/leader-map (kbd "t p") #'flyspell-mode)
+
+;;; Notes And Org
+
+(setq garo/org-directory (expand-file-name "~/org")
+      garo/org-agenda-file (expand-file-name "agenda.org" garo/org-directory)
+      garo/org-inbox-file (expand-file-name "inbox.org" garo/org-directory)
+      garo/org-notes-file (expand-file-name "notes.org" garo/org-directory)
+      garo/org-journal-file (expand-file-name "journal.org" garo/org-directory))
+
+(make-directory garo/org-directory t)
+
+(defun garo/open-inbox ()
+  (interactive)
+  (find-file garo/org-inbox-file))
+
+(defun garo/find-note ()
+  (interactive)
+  (find-file garo/org-directory))
+
+(defun garo/org-mode-setup ()
   (org-indent-mode)
   (visual-line-mode 1))
 
-(defun efs/org-mode-visual-fill ()
-  (setq visual-fill-column-width 100
-        visual-fill-column-center-text t)
-  (visual-fill-column-mode 1))
+(defun garo/org-agenda-day ()
+  (interactive)
+  (let ((org-agenda-span 'day))
+    (org-agenda-list)))
 
-(use-package visual-fill-column
-  :hook (org-mode . efs/org-mode-visual-fill))
+(defun garo/org-agenda-week ()
+  (interactive)
+  (let ((org-agenda-span 'week))
+    (org-agenda-list)))
+
+(defun garo/org-agenda-month ()
+  (interactive)
+  (let ((org-agenda-span 'month))
+    (org-agenda-list)))
 
 (use-package org
-  :hook (org-mode . efs/org-mode-setup)
+  :ensure nil
+  :hook (org-mode . garo/org-mode-setup)
   :config
-  (define-key org-mode-map (kbd "TAB") 'org-cycle)
-  (setq org-ellipsis "⤵")
-  (setq org-agenda-files '("~/org"))
-  (setq org-image-actual-width (list 550))
-  (setq org-startup-with-inline-images t)
-  (setq org-format-latex-options (plist-put org-format-latex-options :scale 1.70))
-  (setq org-list-allow-alphabetical t))
+  (define-key org-mode-map (kbd "TAB") #'org-cycle)
+  (setq org-directory garo/org-directory
+        org-default-notes-file garo/org-inbox-file
+        org-agenda-files (list garo/org-agenda-file)
+        org-ellipsis " ..."
+        org-image-actual-width (list 550)
+        org-startup-with-inline-images t
+        org-list-allow-alphabetical t
+        org-log-done 'time
+        org-src-tab-acts-natively t
+        org-edit-src-content-indentation 0
+        org-confirm-babel-evaluate nil
+        org-capture-templates
+        `(("n" "Note" entry (file+headline ,garo/org-notes-file "Notes")
+           "* %?\n%U\n")
+          ("t" "Task" entry (file+headline ,garo/org-inbox-file "Tasks")
+           "* TODO %?\nSCHEDULED: %t\n")
+          ("j" "Journal" entry (file+datetree ,garo/org-journal-file)
+           "* %U\n%?\n")))
+  (org-babel-do-load-languages
+   'org-babel-load-languages
+   '((emacs-lisp . t)
+     (python . t)
+     (shell . t))))
 
-(use-package org-fragtog)
+(define-key garo/leader-map (kbd "n n") #'org-capture)
+(define-key garo/leader-map (kbd "n a") #'org-agenda)
+(define-key garo/leader-map (kbd "n f") #'garo/find-note)
+(define-key garo/leader-map (kbd "n i") #'garo/open-inbox)
 
-;; Org Babel
-(org-babel-do-load-languages
- 'org-babel-load-languages
- '((emacs-lisp . t)
-   (python . t)))
-(setq org-confirm-babel-evaluate nil)
-(setq org-edit-src-content-indentation 0)
-(setq org-src-tab-acts-natively t)
-(setq python-indent-guess-indent-offset t)
-(setq python-indent-guess-indent-offset-verbose nil)
+(define-key garo/leader-map (kbd "a a") #'org-agenda)
+(define-key garo/leader-map (kbd "a d") #'garo/org-agenda-day)
+(define-key garo/leader-map (kbd "a m") #'garo/org-agenda-month)
+(define-key garo/leader-map (kbd "a s") #'org-schedule)
+(define-key garo/leader-map (kbd "a w") #'garo/org-agenda-week)
 
-;; Org Roam
-(use-package org-roam
-  :custom
-  (org-roam-directory "~/org-roam")
-  :bind (("C-c n l" . org-roam-buffer-toggle)
-         ("C-c n f" . org-roam-node-find)
-         ("C-c n i" . org-roam-node-insert))
+;;; Development
+
+(electric-pair-mode 1)
+(show-paren-mode 1)
+(global-auto-revert-mode 1)
+(add-hook 'prog-mode-hook #'display-line-numbers-mode)
+(add-hook 'prog-mode-hook #'flymake-mode)
+
+(use-package python
+  :ensure nil
   :config
-  (org-roam-setup))
+  (setq python-flymake-command '("python3" "-m" "py_compile")))
 
-(setq org-roam-capture-templates
-      '(("d" "default" plain
-         "%?"
-         :target (file+head "${slug}.org"
-                            "#+title: ${title}\n")
-         :unnarrowed t)))
-
-;; Spell check
-(setq ispell-program-name "aspell")
-(setq ispell-list-command "list")
-(setq ispell-dictionary "it")
-
-(use-package all-the-icons-ibuffer
-  :hook (ibuffer-mode . all-the-icons-ibuffer-mode))
-
-(use-package dashboard
-  :init
-  (setq dashboard-set-heading-icons t)
-  (setq dashboard-set-file-icons t)
-  (setq dashboard-banner-logo-title "Emacs Is More Than A Text Editor!")
-  (setq dashboard-startup-banner 'logo)
-  (setq dashboard-center-content t)
-  (setq dashboard-items '((recents . 10)
-                          (agenda . 5 )
-                          (bookmarks . 3)
-                          (projects . 3)
-                          (registers . 3)))
+;; Eglot is built into modern Emacs. Install language servers outside Emacs:
+;; pyright, typescript-language-server, gopls, rust-analyzer, lua-language-server, etc.
+(use-package eglot
+  :ensure nil
+  :commands eglot
+  :hook ((python-mode . eglot-ensure)
+         (python-ts-mode . eglot-ensure)
+         (js-mode . eglot-ensure)
+         (typescript-ts-mode . eglot-ensure)
+         (tsx-ts-mode . eglot-ensure)
+         (go-ts-mode . eglot-ensure)
+         (rust-ts-mode . eglot-ensure)
+         (lua-mode . eglot-ensure))
   :config
-  (dashboard-setup-startup-hook))
-(setq initial-buffer-choice #'(lambda () (get-buffer-create "*dashboard*")))
+  (add-to-list 'eglot-server-programs '(lua-mode . ("lua-language-server"))))
 
-(setq-default truncate-lines t)
+(use-package project
+  :ensure nil)
 
-;; Magit
-(use-package magit
-  :commands (magit-status)
+(use-package treesit
+  :ensure nil
+  :when (fboundp 'treesit-available-p)
   :config
-  (with-eval-after-load 'evil
-    (add-hook 'magit-mode-hook
-              (lambda ()
-                (evil-define-key 'normal magit-mode-map
-                  ;; Movimento stile Vim
-                  "j" 'magit-section-forward
-                  "k" 'magit-section-backward
-                  "h" 'magit-section-up
-                  "l" 'magit-section-forward-sibling
+  (setq major-mode-remap-alist
+        (delq nil
+              `((,(when (treesit-language-available-p 'python) 'python-mode) . python-ts-mode)
+                (,(when (treesit-language-available-p 'javascript) 'js-mode) . js-ts-mode)
+                (,(when (treesit-language-available-p 'typescript) 'typescript-mode) . typescript-ts-mode)
+                (,(when (treesit-language-available-p 'go) 'go-mode) . go-ts-mode)
+                (,(when (treesit-language-available-p 'rust) 'rust-mode) . rust-ts-mode)))))
 
-                  ;; Azioni comuni
-                  (kbd "TAB") 'magit-section-toggle
-                  (kbd "RET") 'magit-visit-thing
-                  "q" 'magit-mode-bury-buffer
-                  "s" 'magit-stage
-                  "u" 'magit-unstage
-                  "c" 'magit-commit-create
-                  "P" 'magit-push-current
-                  "p" 'magit-pull
-                  "g" 'magit-refresh
+(define-key garo/leader-map (kbd "p p") #'project-switch-project)
+(define-key garo/leader-map (kbd "p f") #'project-find-file)
+(define-key garo/leader-map (kbd "p s") #'project-shell)
+(define-key garo/leader-map (kbd "p g") #'project-find-regexp)
 
-                  ;; Extra utili
-                  "b" 'magit-branch
-                  "f" 'magit-fetch
-                  "x" 'magit-reset
-                  "X" 'magit-discard)))))
+(define-key garo/leader-map (kbd "c a") #'eglot-code-actions)
+(define-key garo/leader-map (kbd "c d") #'xref-find-definitions)
+(define-key garo/leader-map (kbd "c e") #'flymake-show-buffer-diagnostics)
+(define-key garo/leader-map (kbd "c n") #'flymake-goto-next-error)
+(define-key garo/leader-map (kbd "c p") #'flymake-goto-prev-error)
+(define-key garo/leader-map (kbd "c r") #'eglot-rename)
+(define-key garo/leader-map (kbd "c f") #'eglot-format-buffer)
 
-(use-package all-the-icons)
+;;; Writing
 
-(custom-set-variables
- ;; custom-set-variables was added by Custom.
- ;; If you edit it by hand, you could mess it up, so be careful.
- ;; Your init file should contain only one such instance.
- ;; If there is more than one, they won't work right.
- '(org-agenda-files nil)
- '(package-selected-packages nil))
-(custom-set-faces
- ;; custom-set-faces was added by Custom.
- ;; If you edit it by hand, you could mess it up, so be careful.
- ;; Your init file should contain only one such instance.
- ;; If there is more than one, they won't work right.
- )
+(setq ispell-program-name "aspell"
+      ispell-list-command "list"
+      ispell-dictionary "en")
+
+;;; init.el ends here
