@@ -133,6 +133,22 @@
       read-file-name-completion-ignore-case t
       read-buffer-completion-ignore-case t)
 
+(use-package corfu
+  :init
+  (global-corfu-mode 1)
+  :config
+  (setq corfu-auto t
+        corfu-auto-delay 0.2
+        corfu-auto-prefix 2
+        corfu-cycle t))
+
+(use-package cape
+  :after corfu
+  :config
+  (add-to-list 'completion-at-point-functions #'cape-file)
+  (add-to-list 'completion-at-point-functions #'cape-dabbrev)
+  (add-to-list 'completion-at-point-functions #'cape-keyword))
+
 (use-package which-key
   :config
   (which-key-mode 1)
@@ -241,7 +257,7 @@
 
 ;;; Notes And Org
 
-(setq garo/org-directory (expand-file-name "~/org")
+(setq garo/org-directory (expand-file-name "~/Org")
       garo/org-agenda-file (expand-file-name "agenda.org" garo/org-directory)
       garo/org-inbox-file (expand-file-name "inbox.org" garo/org-directory)
       garo/org-notes-file (expand-file-name "notes.org" garo/org-directory)
@@ -375,8 +391,38 @@
 
 ;;; Writing
 
-(setq ispell-program-name "aspell"
+(use-package flyspell
+  :ensure nil
+  :commands (flyspell-mode flyspell-buffer flyspell-correct-word-before-point))
+
+(defun garo/spell-dictionary (dictionary)
+  (interactive
+   (list (completing-read "Dictionary: " '("en_US" "it_IT") nil t nil nil ispell-dictionary)))
+  (setq ispell-dictionary dictionary)
+  (ispell-change-dictionary dictionary)
+  (when (bound-and-true-p flyspell-mode)
+    (flyspell-buffer)))
+
+(setq ispell-program-name "hunspell"
       ispell-list-command "list"
-      ispell-dictionary "en")
+      ispell-dictionary "en_US"
+      ispell-hunspell-dict-paths-alist
+      `(("en_US" ,(expand-file-name "~/.nix-profile/share/hunspell/en_US.aff"))
+        ("it_IT" ,(expand-file-name "~/.nix-profile/share/hunspell/it_IT.aff"))))
+
+(setenv "DICPATH"
+        (mapconcat
+         #'identity
+         (list (expand-file-name "~/.nix-profile/share/hunspell")
+               (format "/etc/profiles/per-user/%s/share/hunspell" user-login-name)
+               "/run/current-system/sw/share/hunspell")
+         ":"))
+
+(define-key garo/leader-map (kbd "s s") #'flyspell-mode)
+(define-key garo/leader-map (kbd "s b") #'flyspell-buffer)
+(define-key garo/leader-map (kbd "s c") #'flyspell-correct-word-before-point)
+(define-key garo/leader-map (kbd "s d") #'garo/spell-dictionary)
+(define-key garo/leader-map (kbd "s e") (lambda () (interactive) (garo/spell-dictionary "en_US")))
+(define-key garo/leader-map (kbd "s i") (lambda () (interactive) (garo/spell-dictionary "it_IT")))
 
 ;;; init.el ends here
