@@ -1,0 +1,11 @@
+/auto-save-list/
+/eln-cache/
+/elpa/
+/history
+/recentf
+/places
+/projects
+/bookmarks
+/custom.el
+/local.el
+*.elc
