@@ -1,5 +1,20 @@
 ;;; editor.el --- Appearance, Evil, and navigation -*- lexical-binding: t; -*-
 
+;; Leader keys follow SPC <thing> <action>.
+;;   Things:  w window   t tab   b buffer   o open (terminals)   p project
+;;            a agents   n notes/agenda   c code   s spelling   g git/goto
+;;            z zoom     d dired   f find   h help
+;;   Actions (same letter everywhere):
+;;     c create        d delete         o delete all the others
+;;     h/l prev/next   s switch (pick)  r rename        u undo last delete
+;;
+;;   w c vsplit, w C split below, w d close, w o only this, w h/j/k/l move, w u undo
+;;   t c new,  t d close,  t o close others,  t h/l prev/next,  t s pick,  t r rename, t u reopen
+;;   b c new,  b d kill,   b o kill others (tab), b h/l prev/next, b s pick (tab), b r rename
+;;   b b ibuffer (tab), b B ibuffer (all), b O buffers in no tab, f b pick from all buffers
+;;   o t terminal here, o v terminal right, o s terminal below, o S shell
+;;   z + / z - / z 0 zoom (text size, or PDF pages in the PDF viewer)
+
 (setq inhibit-startup-message t
       make-backup-files nil
       auto-save-default nil
@@ -34,7 +49,16 @@
     (set-face-attribute 'default nil :font "Mononoki Nerd Font" :height 142))
   (when (member "Noto Sans CJK JP" (font-family-list))
     (set-fontset-font t 'japanese-jisx0208
-                      (font-spec :family "Noto Sans CJK JP"))))
+                      (font-spec :family "Noto Sans CJK JP")))
+  ;; Mononoki lacks symbols Claude Code draws (⏺ ✻ ✶ ✳ ✢ ✔ …). Without this,
+  ;; Emacs falls back to a taller font (e.g. Noto Color Emoji) and the line
+  ;; grows/shrinks as the glyph appears/disappears. Unifont's height is 1em,
+  ;; so it never exceeds the default line height.
+  (when (member "Unifont" (font-family-list))
+    (dolist (range '((#x2300 . #x23FF)    ; misc technical (⏺ ⎿)
+                     (#x25A0 . #x25FF)    ; geometric shapes (●)
+                     (#x2600 . #x27BF)))  ; misc symbols + dingbats (✻ ✔)
+      (set-fontset-font t range (font-spec :family "Unifont")))))
 
 (keymap-global-set "<escape>" #'keyboard-escape-quit)
 
@@ -53,7 +77,10 @@
   :after nerd-icons
   :init
   (setq dashboard-banner-logo-title "Emacs Is More Than A Text Editor!"
-        dashboard-startup-banner 'logo
+        dashboard-startup-banner (let ((image (expand-file-name "assets/banner.png"
+                                                                garo/config-directory)))
+                                   (if (file-exists-p image) image 'logo))
+        dashboard-image-banner-max-height 200
         dashboard-center-content t
         dashboard-icon-type 'nerd-icons
         dashboard-set-heading-icons t
@@ -93,7 +120,8 @@
   :after evil
   :config
   (setq evil-collection-mode-list
-        '(dashboard dired ibuffer org org-agenda help info xref compile grep magit))
+        '(dashboard dired ibuffer org org-agenda help info xref compile grep magit
+          (pdf pdf-view) markdown-mode))
   (evil-collection-init))
 
 (recentf-mode 1)
@@ -145,11 +173,53 @@
 (keymap-set garo/leader-map "f f" #'project-find-file)
 (keymap-set garo/leader-map "f b" #'consult-buffer)
 (keymap-set garo/leader-map "f g" #'consult-ripgrep)
-(keymap-set garo/leader-map "b b" #'ibuffer)
-(keymap-set garo/leader-map "b s" #'consult-buffer)
-(keymap-set garo/leader-map "b k" #'kill-current-buffer)
-(keymap-set garo/leader-map "b j" #'switch-to-next-buffer)
-(keymap-set garo/leader-map "b p" #'switch-to-prev-buffer)
+
+;;; Buffers (grouped per tab with bufferlo)
+
+(use-package bufferlo
+  :init (bufferlo-mode 1))
+
+(defvar garo/consult-source-tab-buffer
+  `( :name "Tab buffers" :narrow ?b :category buffer :face consult-buffer
+     :history buffer-name-history :state ,#'consult--buffer-state :default t
+     :items ,(lambda ()
+               (consult--buffer-query :predicate #'bufferlo-local-buffer-p
+                                      :sort 'visibility
+                                      :as #'consult--buffer-pair)))
+  "Consult source listing only the current tab's buffers.")
+
+(defun garo/switch-tab-buffer ()
+  "Pick a buffer from the current tab, or a recent file."
+  (interactive)
+  (require 'consult)
+  (consult-buffer '(garo/consult-source-tab-buffer consult-source-recent-file)))
+
+(defun garo/new-buffer ()
+  "Create and show a new empty buffer."
+  (interactive)
+  (let ((buffer (generate-new-buffer "untitled")))
+    (switch-to-buffer buffer)
+    (funcall (default-value 'major-mode))))
+
+(defun garo/kill-other-buffers ()
+  "Kill the current tab's other buffers, sparing ones with a live process."
+  (interactive)
+  (dolist (buffer (bufferlo-buffer-list))
+    (unless (or (eq buffer (current-buffer))
+                (string-prefix-p " " (buffer-name buffer))
+                (process-live-p (get-buffer-process buffer)))
+      (kill-buffer buffer))))
+
+(keymap-set garo/leader-map "b c" #'garo/new-buffer)
+(keymap-set garo/leader-map "b d" #'kill-current-buffer)
+(keymap-set garo/leader-map "b o" #'garo/kill-other-buffers)
+(keymap-set garo/leader-map "b h" #'switch-to-prev-buffer)
+(keymap-set garo/leader-map "b l" #'switch-to-next-buffer)
+(keymap-set garo/leader-map "b s" #'garo/switch-tab-buffer)
+(keymap-set garo/leader-map "b r" #'rename-buffer)
+(keymap-set garo/leader-map "b b" #'bufferlo-ibuffer)
+(keymap-set garo/leader-map "b B" #'ibuffer)
+(keymap-set garo/leader-map "b O" #'bufferlo-ibuffer-orphans)
 
 ;;; Dired
 
@@ -182,35 +252,67 @@
 (use-package nerd-icons-ibuffer
   :hook (ibuffer-mode . nerd-icons-ibuffer-mode))
 
-;;; Windows and tabs
+;;; PDF
 
-(defun garo/open-shell-split-below ()
+;; On NixOS, `pdf-tools-install' builds its epdfinfo server through nix-shell.
+(use-package pdf-tools
+  :magic ("%PDF" . pdf-view-mode)
+  :hook (pdf-view-mode . garo/hide-line-numbers)
+  :config
+  (setq-default pdf-view-display-size 'fit-page)
+  (pdf-tools-install :no-query)
+  ;; evil-collection supplies the Vim keys (j/k, gg/G, /, n/N, o outline,
+  ;; m/' marks, y yank). These add Zathura-style page jumps and C-u.
+  (evil-define-key 'normal pdf-view-mode-map
+    "J" #'pdf-view-next-page-command
+    "K" #'pdf-view-previous-page-command
+    (kbd "C-d") #'pdf-view-scroll-up-or-next-page
+    (kbd "C-u") #'pdf-view-scroll-down-or-previous-page))
+
+(defun garo/zoom-in ()
+  "Zoom in: enlarge PDF pages, or increase text size elsewhere."
   (interactive)
-  (select-window (split-window-below))
-  (shell))
+  (cond ((derived-mode-p 'pdf-view-mode) (pdf-view-enlarge 1.25))
+        (t (text-scale-increase 1))))
 
-(defun garo/open-shell-split-right ()
+(defun garo/zoom-out ()
+  "Zoom out: shrink PDF pages, or decrease text size elsewhere."
   (interactive)
-  (select-window (split-window-right))
-  (shell))
+  (cond ((derived-mode-p 'pdf-view-mode) (pdf-view-shrink 1.25))
+        (t (text-scale-decrease 1))))
 
-(keymap-set garo/leader-map "w v" #'evil-window-vsplit)
-(keymap-set garo/leader-map "w s" #'evil-window-split)
+(defun garo/zoom-reset ()
+  "Reset zoom: fit the PDF page, or reset text size elsewhere."
+  (interactive)
+  (cond ((derived-mode-p 'pdf-view-mode) (pdf-view-scale-reset))
+        (t (text-scale-set 0))))
+
+;;; Windows, tabs, and zoom
+
+(keymap-set garo/leader-map "w c" #'evil-window-vsplit)
+(keymap-set garo/leader-map "w C" #'evil-window-split)
+(keymap-set garo/leader-map "w v" #'evil-window-vsplit)   ; Vim habit
+(keymap-set garo/leader-map "w s" #'evil-window-split)    ; Vim habit
+(keymap-set garo/leader-map "w d" #'delete-window)
+(keymap-set garo/leader-map "w o" #'delete-other-windows)
 (keymap-set garo/leader-map "w w" #'evil-window-next)
 (keymap-set garo/leader-map "w h" #'evil-window-left)
 (keymap-set garo/leader-map "w j" #'evil-window-down)
 (keymap-set garo/leader-map "w k" #'evil-window-up)
 (keymap-set garo/leader-map "w l" #'evil-window-right)
-(keymap-set garo/leader-map "w c" #'delete-window)
 (keymap-set garo/leader-map "w u" #'winner-undo)
 (keymap-global-set "C-c w" #'delete-window)
 
-(keymap-set garo/leader-map "t t" #'shell)
+(keymap-set garo/leader-map "t c" #'tab-new)
+(keymap-set garo/leader-map "t d" #'tab-close)
+(keymap-set garo/leader-map "t o" #'tab-close-other)
 (keymap-set garo/leader-map "t h" #'tab-previous)
 (keymap-set garo/leader-map "t l" #'tab-next)
-(keymap-set garo/leader-map "t n" #'tab-new)
-(keymap-set garo/leader-map "t d" #'tab-close)
-(keymap-set garo/leader-map "t b" #'garo/open-shell-split-below)
-(keymap-set garo/leader-map "t v" #'garo/open-shell-split-right)
-(keymap-set garo/leader-map "t +" #'text-scale-increase)
-(keymap-set garo/leader-map "t -" #'text-scale-decrease)
+(keymap-set garo/leader-map "t s" #'tab-switch)
+(keymap-set garo/leader-map "t r" #'tab-rename)
+(keymap-set garo/leader-map "t u" #'tab-undo)
+
+(keymap-set garo/leader-map "z +" #'garo/zoom-in)
+(keymap-set garo/leader-map "z =" #'garo/zoom-in)
+(keymap-set garo/leader-map "z -" #'garo/zoom-out)
+(keymap-set garo/leader-map "z 0" #'garo/zoom-reset)

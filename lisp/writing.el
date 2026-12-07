@@ -65,11 +65,10 @@
 (keymap-set garo/leader-map "n a" #'org-agenda)
 (keymap-set garo/leader-map "n f" #'garo/find-note)
 (keymap-set garo/leader-map "n i" #'garo/open-inbox)
-(keymap-set garo/leader-map "a a" #'org-agenda)
-(keymap-set garo/leader-map "a d" #'garo/org-agenda-day)
-(keymap-set garo/leader-map "a m" #'garo/org-agenda-month)
-(keymap-set garo/leader-map "a s" #'org-schedule)
-(keymap-set garo/leader-map "a w" #'garo/org-agenda-week)
+(keymap-set garo/leader-map "n d" #'garo/org-agenda-day)
+(keymap-set garo/leader-map "n w" #'garo/org-agenda-week)
+(keymap-set garo/leader-map "n m" #'garo/org-agenda-month)
+(keymap-set garo/leader-map "n s" #'org-schedule)
 
 (use-package flyspell
   :ensure nil
@@ -85,7 +84,6 @@
   (when (bound-and-true-p flyspell-mode)
     (flyspell-buffer)))
 
-(keymap-set garo/leader-map "t p" #'flyspell-mode)
 (keymap-set garo/leader-map "s s" #'flyspell-mode)
 (keymap-set garo/leader-map "s b" #'flyspell-buffer)
 (keymap-set garo/leader-map "s c" #'flyspell-correct-word-before-point)

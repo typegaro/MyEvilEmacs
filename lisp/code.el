@@ -97,5 +97,5 @@
 (keymap-set garo/leader-map "c l" #'eglot)
 (keymap-set garo/leader-map "c i" #'consult-imenu)
 (keymap-set garo/leader-map "c s" #'xref-find-apropos)
-(keymap-set garo/leader-map "s d" #'flymake-show-project-diagnostics)
-(keymap-set garo/leader-map "s D" #'consult-flymake)
+(keymap-set garo/leader-map "c E" #'flymake-show-project-diagnostics)
+(keymap-set garo/leader-map "c x" #'consult-flymake)

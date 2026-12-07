@@ -20,9 +20,8 @@ features you use:
 
 - `git` and `rg` for project navigation, Magit, and live grep.
 - `claude`, `codex`, or `opencode` for agent terminals. Sign in on the new machine.
-- `cmark-gfm` for GitHub-style Markdown preview. `SPC m p` uses Emacs's HTML
-  reader and requires an Emacs build with libxml2. `SPC m b` uses embedded
-  WebKit and requires a graphical Emacs build with xwidgets.
+- `cmark-gfm` for GitHub-style Markdown preview. `SPC m p` renders it with
+  Emacs's built-in HTML reader and requires an Emacs build with libxml2.
 - Your language servers for Eglot and, optionally, Tree-sitter grammars. ESLint
   uses the project's own `node_modules/.bin/eslint`.
 - Optional: Hunspell and your dictionaries; Mononoki Nerd Font and Noto Sans CJK JP.
@@ -39,8 +38,6 @@ nix build --no-link --profile "$profile" "$HOME/.emacs.d#default"
 "$profile/bin/emacs-dev"
 ```
 
-Use `"$profile/bin/emacs-webkit"` for the optional WebKit preview.
-
 ## Where to make changes
 
 | File | Settings |
@@ -49,7 +46,7 @@ Use `"$profile/bin/emacs-webkit"` for the optional WebKit preview.
 | `lisp/editor.el` | Theme, Evil, completion, Dired, windows, and tabs |
 | `lisp/projects.el` | `project.el`, Magit, Eat, and agent launchers |
 | `lisp/code.el` | Major modes, Eglot, Flymake, and Tree-sitter |
-| `lisp/markdown.el` | Markdown reader and WebKit preview |
+| `lisp/markdown.el` | Markdown reader preview |
 | `lisp/writing.el` | Org notes, agenda, capture, and spelling |
 | `dev-profile.nix` | Nix system tools and launchers |
 
